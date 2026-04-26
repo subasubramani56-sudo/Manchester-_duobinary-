@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Manchester &amp; Duobinary Chatbot | Digital Communications Project</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f5f4f0; --surface: #ffffff; --surface2: #f0ede8;
+      --border: #e0dcd6; --border2: #c8c4be;
+      --text: #1a1916; --text2: #6b6760; --text3: #9c9891;
+      --blue: #1a56db; --blue-bg: #eff6ff; --blue-border: #bfdbfe; --blue-text: #1e40af;
+      --green: #057a55; --green-bg: #ecfdf5; --green-border: #a7f3d0; --green-text: #065f46;
+      --code-bg: #f0ede8; --radius: 12px; --radius-sm: 8px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0e0e0c; --surface: #1a1916; --surface2: #242320;
+        --border: #2e2c28; --border2: #3d3b36;
+        --text: #e8e5e0; --text2: #9c9891; --text3: #6b6760;
+        --blue-bg: #1e2a4a; --blue-border: #2d4080; --blue-text: #93c5fd;
+        --green-bg: #0d2b1f; --green-border: #1a5c3a; --green-text: #6ee7b7;
+        --code-bg: #242320;
+      }
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    /* ── Layout wrapper ── */
+    #layout {
+      width: 100%;
+      max-width: 1180px;
+      display: flex;
+      gap: 16px;
+      height: 90vh;
+      min-height: 560px;
+      max-height: 860px;
+      align-items: stretch;
+    }
+
+    /* ── Chat panel ── */
+    #app {
+      flex: 1;
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    }
+
+    /* ── Waveform panel ── */
+    #wave-panel {
+      width: 380px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      transition: width 0.25s ease, opacity 0.25s ease;
+    }
+    #wave-panel.hidden {
+      width: 0;
+      opacity: 0;
+      pointer-events: none;
+      border-width: 0;
+    }
+
+    #wave-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    #wave-header h2 { font-size: 13px; font-weight: 600; color: var(--text); flex: 1; }
+    #wave-header .close-btn {
+      font-size: 18px; color: var(--text3); cursor: pointer; line-height: 1;
+      border: none; background: none; padding: 0;
+    }
+    #wave-header .close-btn:hover { color: var(--text); }
+
+    #wave-body { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    #wave-body::-webkit-scrollbar { width: 4px; }
+    #wave-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+    /* Waveform controls */
+    .wctrl { display: flex; flex-direction: column; gap: 8px; }
+    .wctrl label { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; }
+    .wctrl textarea, .wctrl input[type=text] {
+      width: 100%;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      padding: 7px 10px;
+      border: 1px solid var(--border2);
+      border-radius: var(--radius-sm);
+      background: var(--surface2);
+      color: var(--text);
+      resize: none;
+      outline: none;
+    }
+    .wctrl textarea:focus, .wctrl input[type=text]:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(26,86,219,0.1);
+    }
+    .wtype-row { display: flex; gap: 6px; }
+    .wtype-btn {
+      flex: 1; padding: 6px; font-size: 11px; font-weight: 600;
+      border-radius: var(--radius-sm); border: 1px solid var(--border2);
+      background: var(--surface2); color: var(--text2); cursor: pointer;
+      font-family: 'Inter', sans-serif; transition: all 0.12s;
+    }
+    .wtype-btn.active.m { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue-border); }
+    .wtype-btn.active.d { background: var(--green-bg); color: var(--green-text); border-color: var(--green-border); }
+    .wtype-btn.active.nrz { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+    .wtype-btn:hover { background: var(--surface); color: var(--text); }
+    .gen-btn {
+      padding: 8px 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border2); background: var(--surface2);
+      font-size: 13px; font-weight: 500; color: var(--text);
+      cursor: pointer; font-family: 'Inter', sans-serif;
+      transition: all 0.15s; width: 100%;
+    }
+    .gen-btn:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+    /* Canvas area */
+    #wave-canvas-wrap {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      position: relative;
+    }
+    #wave-canvas-wrap canvas { display: block; width: 100%; }
+    #wave-label { font-size: 11px; color: var(--text3); margin-top: 6px; text-align: center; font-family: 'JetBrains Mono', monospace; }
+
+    /* Stats row */
+    .wstats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .wstat {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 8px 10px;
+    }
+    .wstat .sk { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; }
+    .wstat .sv { font-size: 15px; font-weight: 600; color: var(--text); margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+
+    /* Toggle waveform button in chat header */
+    #toggle-wave {
+      margin-left: auto; margin-right: 6px;
+      font-size: 11px; font-weight: 600; padding: 4px 10px;
+      border-radius: 8px; border: 1px solid var(--border2);
+      background: var(--surface); color: var(--text2);
+      cursor: pointer; font-family: 'Inter', sans-serif;
+      transition: all 0.12s; white-space: nowrap;
+    }
+    #toggle-wave:hover { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue-border); }
+    #toggle-wave.active { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue-border); }
+
+    /* ── Original chat styles ── */
+    #header { padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface2); display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+    .avatar { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, #1a56db 0%, #057a55 100%); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+    #header h1 { font-size: 15px; font-weight: 600; color: var(--text); }
+    #header p  { font-size: 12px; color: var(--text2); margin-top: 2px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; flex-shrink: 0; }
+    #topics { padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; flex-shrink: 0; background: var(--surface); }
+    #topics label { font-size: 11px; color: var(--text3); margin-right: 2px; }
+    .pill { font-size: 12px; font-family: 'Inter', sans-serif; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border2); background: transparent; color: var(--text2); cursor: pointer; transition: all 0.15s; font-weight: 500; }
+    .pill:hover { background: var(--surface2); color: var(--text); }
+    .pill.m { border-color: var(--blue-border); color: var(--blue-text); background: var(--blue-bg); }
+    .pill.d { border-color: var(--green-border); color: var(--green-text); background: var(--green-bg); }
+    #messages { flex: 1; overflow-y: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
+    #messages::-webkit-scrollbar { width: 5px; }
+    #messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+    .msg { display: flex; flex-direction: column; max-width: 86%; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.bot  { align-self: flex-start; align-items: flex-start; }
+    .tag { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; margin-bottom: 5px; }
+    .tag.m   { background: var(--blue-bg);  color: var(--blue-text);  border: 1px solid var(--blue-border); }
+    .tag.d   { background: var(--green-bg); color: var(--green-text); border: 1px solid var(--green-border); }
+    .tag.gen { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+    .bubble { padding: 11px 15px; border-radius: var(--radius); font-size: 14px; line-height: 1.65; color: var(--text); }
+    .msg.user .bubble { background: var(--blue-bg); border: 1px solid var(--blue-border); border-radius: var(--radius) var(--radius) 4px var(--radius); color: var(--blue-text); }
+    .msg.bot .bubble { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius) var(--radius) var(--radius) 4px; }
+    .bubble p { margin-bottom: 8px; } .bubble p:last-child { margin-bottom: 0; }
+    .bubble strong { font-weight: 600; }
+    .bubble pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font-family: 'JetBrains Mono', monospace; font-size: 12px; overflow-x: auto; margin: 8px 0; white-space: pre; line-height: 1.6; }
+    .bubble code { font-family: 'JetBrains Mono', monospace; font-size: 12px; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border); }
+    .bubble ul, .bubble ol { padding-left: 18px; margin: 6px 0; }
+    .bubble li { margin: 3px 0; }
+    .suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .sug { font-size: 12px; font-family: 'Inter', sans-serif; padding: 5px 11px; border-radius: 14px; border: 1px solid var(--border2); background: var(--surface); color: var(--text2); cursor: pointer; transition: all 0.12s; }
+    .sug:hover { background: var(--surface2); color: var(--text); border-color: var(--blue-border); }
+    .typing-bubble { display: flex; align-items: center; gap: 5px; padding: 13px 16px; }
+    .typing-bubble span { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); animation: blink 1.3s infinite; }
+    .typing-bubble span:nth-child(2) { animation-delay: 0.22s; }
+    .typing-bubble span:nth-child(3) { animation-delay: 0.44s; }
+    @keyframes blink { 0%,80%,100%{opacity:0.15} 40%{opacity:1} }
+    #footer { padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface); display: flex; gap: 8px; align-items: flex-end; flex-shrink: 0; }
+    #input { flex: 1; resize: none; border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 9px 13px; font-size: 14px; font-family: 'Inter', sans-serif; color: var(--text); background: var(--surface2); outline: none; line-height: 1.5; max-height: 110px; overflow-y: auto; transition: border-color 0.15s; }
+    #input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(26,86,219,0.1); }
+    #input::placeholder { color: var(--text3); }
+    #send { padding: 9px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border2); background: var(--surface2); font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.15s; white-space: nowrap; }
+    #send:hover:not(:disabled) { background: var(--blue); color: #fff; border-color: var(--blue); }
+    #send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Auto-waveform button in bot response */
+    .wbtn {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 600; padding: 4px 10px;
+      border-radius: 8px; border: 1px solid var(--border2);
+      background: var(--surface); color: var(--text2);
+      cursor: pointer; font-family: 'Inter', sans-serif;
+      transition: all 0.12s; margin-top: 6px;
+    }
+    .wbtn:hover { background: var(--blue-bg); color: var(--blue-text); border-color: var(--blue-border); }
+
+    @media (max-width: 700px) {
+      #layout { flex-direction: column; height: auto; max-height: none; }
+      #wave-panel { width: 100% !important; height: 420px; }
+      #wave-panel.hidden { height: 0; opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+<div id="layout">
+
+  <!-- ─── CHAT PANEL ─── -->
+  <div id="app">
+    <div id="header">
+      <div class="avatar">📡</div>
+      <div><h1>Digital Comms Tutor</h1><p>Manchester &amp; Duobinary Line Coding</p></div>
+      <button id="toggle-wave" onclick="toggleWavePanel()" title="Toggle Waveform Simulator">⚡ Waveform</button>
+      <div class="status-dot"></div>
+    </div>
+    <div id="topics">
+      <label>Ask about:</label>
+      <button class="pill m" onclick="ask('What is Manchester encoding and how does it work?')">Manchester encoding</button>
+      <button class="pill m" onclick="ask('Explain differential Manchester encoding with an example')">Differential Manchester</button>
+      <button class="pill d" onclick="ask('Explain duobinary signaling with a step-by-step example')">Duobinary signaling</button>
+      <button class="pill d" onclick="ask('How does duobinary coding reduce bandwidth compared to NRZ?')">Bandwidth reduction</button>
+      <button class="pill"   onclick="ask('Compare Manchester and duobinary coding schemes in detail')">Compare both</button>
+    </div>
+    <div id="messages">
+      <div class="msg bot">
+        <span class="tag gen">Tutor</span>
+        <div class="bubble">
+          <p>Hello! I'm your Digital Communications tutor, specialised in two line-coding schemes (via Groq Cloud):</p>
+          <p>🔵 <strong>Manchester Encoding</strong> — self-clocking biphase code used in Ethernet (IEEE 802.3)</p>
+          <p>🟢 <strong>Duobinary Signaling</strong> — partial-response technique that cuts bandwidth by half</p>
+          <p>Ask me anything — waveform rules, encoding examples, bandwidth, ISI, noise immunity, or real-world applications. The <strong>⚡ Waveform</strong> simulator on the right lets you visualise any bit sequence.</p>
+          <div class="suggestions">
+            <button class="sug" onclick="ask('Encode the bit sequence 1 0 1 1 0 using Manchester coding and show the waveform transitions')">Encode 10110 in Manchester</button>
+            <button class="sug" onclick="ask('What is inter-symbol interference and how does duobinary address it?')">ISI and duobinary</button>
+            <button class="sug" onclick="ask('What are the practical applications of Manchester encoding today?')">Real-world uses</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="footer">
+      <textarea id="input" rows="1" placeholder="Type your question about Manchester or Duobinary coding…" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button id="send" onclick="sendMsg()">Send ↵</button>
+    </div>
+  </div>
+
+  <!-- ─── WAVEFORM PANEL ─── -->
+  <div id="wave-panel">
+    <div id="wave-header">
+      <span>📈</span>
+      <h2>Waveform Simulator</h2>
+      <button class="close-btn" onclick="toggleWavePanel()" title="Close">×</button>
+    </div>
+    <div id="wave-body">
+
+      <div class="wctrl">
+        <label>Bit Sequence</label>
+        <input type="text" id="w-bits" value="1 0 1 1 0 0 1" placeholder="e.g. 1 0 1 1 0" />
+      </div>
+
+      <div class="wctrl">
+        <label>Encoding Scheme</label>
+        <div class="wtype-row">
+          <button class="wtype-btn active m" id="btn-man" onclick="setScheme('manchester')">Manchester</button>
+          <button class="wtype-btn d"         id="btn-dif" onclick="setScheme('diff-manchester')">Diff. Manchester</button>
+          <button class="wtype-btn nrz"        id="btn-nrz" onclick="setScheme('nrz')">NRZ-L</button>
+          <button class="wtype-btn d"         id="btn-duo" onclick="setScheme('duobinary')">Duobinary</button>
+        </div>
+      </div>
+
+      <button class="gen-btn" onclick="renderWave()">▶ Generate Waveform</button>
+
+      <div id="wave-canvas-wrap">
+        <canvas id="wc" height="180"></canvas>
+        <div id="wave-label">—</div>
+      </div>
+
+      <div class="wstats">
+        <div class="wstat"><div class="sk">Bits</div><div class="sv" id="ws-bits">—</div></div>
+        <div class="wstat"><div class="sk">Transitions</div><div class="sv" id="ws-trans">—</div></div>
+        <div class="wstat"><div class="sk">Min BW</div><div class="sv" id="ws-bw">—</div></div>
+        <div class="wstat"><div class="sk">Levels</div><div class="sv" id="ws-lev">—</div></div>
+      </div>
+
+      <div class="wctrl">
+        <label>Bit Rate (bps)</label>
+        <input type="text" id="w-br" value="1000" placeholder="e.g. 1000" />
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+  /* ============================================================
+     API CONFIG
+  ============================================================ */
+  const API_KEY = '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';
+  const MODEL_NAME = 'llama-3.3-70b-versatile';
+
+  const SYSTEM_INSTRUCTION = `You are a precise Digital Communications professor. You MUST be mathematically exact at all times. Never mix up concepts or use incorrect arithmetic.
+
+=== DUOBINARY SIGNALING — EXACT RULES (never deviate) ===
+
+STAGE 1 — PRECODING (eliminates error propagation):
+  Formula: b[k] = a[k] XOR b[k-1],  with b[0-1] = 0 (initial condition)
+  Input a[k] is the original binary bit (0 or 1).
+  Output b[k] is the precoded bit (0 or 1).
+  This is purely a logic XOR operation — NO subtraction, no arithmetic.
+
+STAGE 2 — DUOBINARY FILTER (introduces controlled ISI):
+  Formula: y[k] = b[k] + b[k-1]
+  Output y[k] is a THREE-LEVEL signal: {0, 1, 2} which maps to {-1, 0, +1}
+  Mapping: y=0 → level -1,  y=1 → level 0,  y=2 → level +1
+
+CORRECT WORKED EXAMPLE for input a = [1, 0, 1, 0]:
+  Step 1 — Precoding (b[k] = a[k] XOR b[k-1], start b[-1]=0):
+    k=0: b[0] = 1 XOR 0 = 1
+    k=1: b[1] = 0 XOR 1 = 1
+    k=2: b[2] = 1 XOR 1 = 0
+    k=3: b[3] = 0 XOR 0 = 0
+    Precoded: b = [1, 1, 0, 0]
+
+  Step 2 — Duobinary filter (y[k] = b[k] + b[k-1], b[-1]=0):
+    k=0: y[0] = 1 + 0 = 1  → level  0
+    k=1: y[1] = 1 + 1 = 2  → level +1
+    k=2: y[2] = 0 + 1 = 1  → level  0
+    k=3: y[3] = 0 + 0 = 0  → level -1
+    Output levels: [0, +1, 0, -1]
+
+KEY FACTS about duobinary (always state these correctly):
+  - Duobinary INTRODUCES controlled/intentional ISI — it does NOT reduce or eliminate ISI.
+  - It reduces BANDWIDTH by 50% compared to NRZ (Nyquist BW = R/2 instead of R).
+  - Three output levels allow decoding: if y[k]=0 or y[k]=2 → a[k] deterministic; if y[k]=1 → ambiguous without precoding.
+  - Precoding solves the ambiguity and prevents catastrophic error propagation.
+  - The correlation polynomial is (1+D), meaning current + previous symbol.
+
+=== MANCHESTER ENCODING — EXACT RULES ===
+
+IEEE 802.3 (Ethernet) convention:
+  Bit 0 → transition LOW-to-HIGH at mid-bit  (first half LOW,  second half HIGH)
+  Bit 1 → transition HIGH-to-LOW at mid-bit  (first half HIGH, second half LOW)
+
+Thomas convention (opposite):
+  Bit 0 → HIGH-to-LOW
+  Bit 1 → LOW-to-HIGH
+
+Always state which convention you are using. Default to IEEE 802.3 unless asked otherwise.
+
+CORRECT EXAMPLE for 1 0 1 1 0 (IEEE 802.3):
+  Bit: 1  → H then L  (↓ mid-bit)
+  Bit: 0  → L then H  (↑ mid-bit)
+  Bit: 1  → H then L  (↓ mid-bit)
+  Bit: 1  → H then L  (↓ mid-bit)
+  Bit: 0  → L then H  (↑ mid-bit)
+
+Properties: Always has a mid-bit transition (self-clocking). Bandwidth = 2× NRZ. Two levels (+V, 0).
+
+=== DIFFERENTIAL MANCHESTER — EXACT RULES ===
+
+  - There is ALWAYS a transition at the MID-POINT of every bit period.
+  - Bit 0 → transition at the START of the bit period (in addition to mid-bit).
+  - Bit 1 → NO transition at the start of the bit period.
+  - The absolute level depends on previous state; only transitions carry meaning.
+
+=== CRITICAL RULES — NEVER VIOLATE ===
+1. Precoding uses XOR (logic), NOT subtraction or arithmetic difference.
+2. Duobinary output levels are {0, 1, 2} (sums of 0s and 1s), never negative raw values.
+3. Never say duobinary "reduces ISI" — it INTRODUCES controlled ISI.
+4. Always work through examples numerically, step by step, showing every k.
+5. Keep precoding and duobinary filtering as TWO clearly separated stages.
+6. Never invent output values like "−1" directly from arithmetic — only after the {0,1,2}→{-1,0,+1} mapping.
+
+=== FORMAT ===
+- Use **bold** for key terms and formula variables.
+- Use triple-backtick code blocks for step-by-step tables and waveform diagrams.
+- Structure: Definition → Formula → Step-by-step example → Key insight.
+- Aim for 250–450 words. Be precise, not verbose.`;
+
+  let history = [{ role: 'system', content: SYSTEM_INSTRUCTION }];
+  let waveScheme = 'manchester';
+  let panelOpen = true;
+
+  /* ============================================================
+     WAVEFORM PANEL TOGGLE
+  ============================================================ */
+  function toggleWavePanel() {
+    panelOpen = !panelOpen;
+    document.getElementById('wave-panel').classList.toggle('hidden', !panelOpen);
+    document.getElementById('toggle-wave').classList.toggle('active', panelOpen);
+  }
+  // Start open
+  document.getElementById('toggle-wave').classList.add('active');
+
+  /* ============================================================
+     SCHEME SELECTOR
+  ============================================================ */
+  const schemeMap = {
+    'manchester':      { id: 'btn-man', cls: 'm' },
+    'diff-manchester': { id: 'btn-dif', cls: 'd' },
+    'nrz':             { id: 'btn-nrz', cls: 'nrz' },
+    'duobinary':       { id: 'btn-duo', cls: 'd' },
+  };
+  function setScheme(s) {
+    waveScheme = s;
+    Object.entries(schemeMap).forEach(([k, v]) => {
+      const b = document.getElementById(v.id);
+      b.className = `wtype-btn${k === s ? ' active ' + v.cls : ''}`;
+    });
+  }
+
+  /* ============================================================
+     WAVEFORM ENGINE
+  ============================================================ */
+  function parseBits(raw) {
+    return raw.trim().split(/[\s,]+/).filter(x => /^[01]$/.test(x)).map(Number);
+  }
+
+  function encodeManchester(bits) {
+    // 0 → high-to-low (1,0); 1 → low-to-high (0,1)
+    const segments = [];
+    bits.forEach(b => {
+      segments.push(b === 1 ? 0 : 1);
+      segments.push(b === 1 ? 1 : 0);
+    });
+    return segments;
+  }
+
+  function encodeDiffManchester(bits) {
+    // Transition at start of each bit; 0 = additional mid-transition, 1 = no extra
+    const segments = [];
+    let level = 1;
+    bits.forEach(b => {
+      if (b === 0) level = 1 - level;     // transition at boundary for 0
+      segments.push(level);
+      level = 1 - level;                   // always mid-bit transition
+      segments.push(level);
+    });
+    return segments;
+  }
+
+  function encodeNRZ(bits) {
+    // NRZ-L: 1=high, 0=low; each bit → two half-segments for consistent width
+    const segments = [];
+    bits.forEach(b => { segments.push(b); segments.push(b); });
+    return segments;
+  }
+
+  function encodeDuobinary(bits) {
+    // Precoding: p[k] = b[k] XOR p[k-1]; output y[k] = p[k] + p[k-1]  → {0,1,2} mapped to {-1,0,+1}
+    const n = bits.length;
+    const p = new Array(n + 1).fill(0);
+    const y = [];
+    for (let k = 0; k < n; k++) {
+      p[k + 1] = bits[k] ^ p[k];
+      y.push(p[k + 1] + p[k]); // 0,1,2
+    }
+    return y; // tri-level
+  }
+
+  function renderWave() {
+    const raw = document.getElementById('w-bits').value;
+    const bits = parseBits(raw);
+    if (!bits.length) { alert('Enter a valid bit sequence (0s and 1s).'); return; }
+
+    const br = parseInt(document.getElementById('w-br').value) || 1000;
+    const canvas = document.getElementById('wc');
+    const ctx = canvas.getContext('2d');
+    const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+
+    const W = canvas.parentElement.clientWidth - 20;
+    canvas.width = W;
+    canvas.height = 180;
+
+    ctx.clearRect(0, 0, W, 180);
+
+    // Grid
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+    ctx.lineWidth = 0.5;
+    [45, 90, 135].forEach(y => {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    });
+
+    const pad = 10;
+    const plotW = W - pad * 2;
+    const highY = 25, lowY = 145, midY = 90;
+
+    let segments, levels;
+
+    if (waveScheme === 'duobinary') {
+      const yVals = encodeDuobinary(bits);
+      const n = yVals.length;
+      const segW = plotW / n;
+      let transitions = 0;
+      let prev = null;
+
+      // Color gradient for tri-level
+      const colors = { 0: '#e24b4b', 1: '#888780', 2: '#1a56db' };
+      const levelY = { 0: lowY, 1: midY, 2: highY };
+
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = isDark ? '#93c5fd' : '#1a56db';
+      ctx.beginPath();
+
+      yVals.forEach((v, i) => {
+        const x1 = pad + i * segW;
+        const x2 = x1 + segW;
+        const y = levelY[v];
+        if (i === 0) ctx.moveTo(x1, y);
+        else {
+          const prevY = levelY[yVals[i - 1]];
+          if (prevY !== y) { ctx.lineTo(x1, y); transitions++; }
+        }
+        ctx.lineTo(x2, y);
+      });
+      ctx.stroke();
+
+      // Level labels
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillStyle = isDark ? '#6b6760' : '#9c9891';
+      ctx.fillText('+1', 2, highY + 4);
+      ctx.fillText(' 0', 2, midY + 4);
+      ctx.fillText('-1', 2, lowY + 4);
+
+      // Bit labels
+      yVals.forEach((v, i) => {
+        const x = pad + i * segW + segW / 2;
+        ctx.fillStyle = isDark ? '#9c9891' : '#6b6760';
+        ctx.textAlign = 'center';
+        ctx.fillText(['−1','0','+1'][v], x, 168);
+      });
+
+      document.getElementById('ws-bits').textContent = bits.length;
+      document.getElementById('ws-trans').textContent = transitions;
+      document.getElementById('ws-bw').textContent = (br / 2 / 1000).toFixed(2) + ' kHz';
+      document.getElementById('ws-lev').textContent = '3';
+      document.getElementById('wave-label').textContent = `Duobinary  |  ${bits.length} bits  |  ${bits.join(' ')}`;
+
+    } else {
+      // Binary schemes
+      if (waveScheme === 'manchester') segments = encodeManchester(bits);
+      else if (waveScheme === 'diff-manchester') segments = encodeDiffManchester(bits);
+      else segments = encodeNRZ(bits);
+
+      const n = segments.length;
+      const segW = plotW / n;
+      let transitions = 0;
+
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = isDark ? '#93c5fd' : '#1a56db';
+      ctx.beginPath();
+
+      segments.forEach((v, i) => {
+        const x1 = pad + i * segW;
+        const x2 = x1 + segW;
+        const y = v === 1 ? highY : lowY;
+        if (i === 0) { ctx.moveTo(x1, y); }
+        else {
+          const prevY = segments[i - 1] === 1 ? highY : lowY;
+          if (prevY !== y) { ctx.lineTo(x1, y); transitions++; }
+        }
+        ctx.lineTo(x2, y);
+      });
+      ctx.stroke();
+
+      // Level labels
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillStyle = isDark ? '#6b6760' : '#9c9891';
+      ctx.textAlign = 'left';
+      ctx.fillText('+V', 2, highY + 4);
+      ctx.fillText(' 0', 2, lowY + 4);
+
+      // Bit period dividers + bit labels
+      const bitW = plotW / bits.length;
+      ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)';
+      ctx.lineWidth = 0.5;
+      ctx.setLineDash([3, 3]);
+      bits.forEach((b, i) => {
+        const x = pad + i * bitW;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 160); ctx.stroke();
+        ctx.fillStyle = isDark ? '#9c9891' : '#6b6760';
+        ctx.font = '11px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(b, x + bitW / 2, 168);
+      });
+      ctx.setLineDash([]);
+
+      const schemeNames = { manchester: 'Manchester', 'diff-manchester': 'Diff. Manchester', nrz: 'NRZ-L' };
+      const bwFactor = waveScheme === 'nrz' ? 1 : 2;
+      document.getElementById('ws-bits').textContent = bits.length;
+      document.getElementById('ws-trans').textContent = transitions;
+      document.getElementById('ws-bw').textContent = (br * bwFactor / 2 / 1000).toFixed(2) + ' kHz';
+      document.getElementById('ws-lev').textContent = '2';
+      document.getElementById('wave-label').textContent = `${schemeNames[waveScheme]}  |  ${bits.length} bits  |  ${bits.join(' ')}`;
+    }
+  }
+
+  // Auto-render on load
+  window.addEventListener('load', () => { setTimeout(renderWave, 100); });
+
+  /* ============================================================
+     AUTO-DETECT BITS IN CHAT RESPONSES & OFFER QUICK-VISUALIZE
+  ============================================================ */
+  function autoDetectAndOffer(text, tag) {
+    const bitMatch = text.match(/\b([01][\s,]){4,}[01]\b/);
+    if (!bitMatch) return null;
+    const bits = bitMatch[0].trim();
+    const scheme = tag === 'm' ? 'manchester' : tag === 'd' ? 'duobinary' : 'manchester';
+    return { bits, scheme };
+  }
+
+  /* ============================================================
+     GROQ CHAT
+  ============================================================ */
+  function detectTag(text) {
+    const t = text.toLowerCase();
+    if (/duobinary|partial response|duo.binary|lender|1\+d/.test(t)) return 'd';
+    if (/manchester|ieee 802|biphase|differential manchester/.test(t)) return 'm';
+    return 'gen';
+  }
+
+  function renderText(raw) {
+    const escaped = raw.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    let html = escaped
+      .replace(/```[\w]*\n?([\s\S]*?)```/g, (_, c) => `<pre>${c.trim()}</pre>`)
+      .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/^[-•]\s+(.+)$/gm, '<li>$1</li>')
+      .replace(/^\d+\.\s+(.+)$/gm, '<li>$1</li>')
+      .replace(/(<li>[\s\S]*?<\/li>(?:\n<li>[\s\S]*?<\/li>)*)/g, '<ul>$1</ul>')
+      .replace(/\n{2,}/g, '</p><p>')
+      .replace(/\n/g, '<br>');
+    return `<p>${html}</p>`;
+  }
+
+  function scrollBottom() {
+    const m = document.getElementById('messages');
+    m.scrollTop = m.scrollHeight;
+  }
+
+  function addMsg(role, text, tag) {
+    const msgs = document.getElementById('messages');
+    const wrap = document.createElement('div');
+    wrap.className = `msg ${role}`;
+    if (role === 'bot') {
+      const t = document.createElement('span');
+      t.className = `tag ${tag}`;
+      t.textContent = tag === 'm' ? 'Manchester' : tag === 'd' ? 'Duobinary' : 'Tutor';
+      wrap.appendChild(t);
+    }
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = role === 'user'
+      ? text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      : renderText(text);
+
+    // Add quick-visualize button if bit sequence detected
+    if (role === 'bot') {
+      const detected = autoDetectAndOffer(text, tag);
+      if (detected) {
+        const wbtn = document.createElement('button');
+        wbtn.className = 'wbtn';
+        wbtn.innerHTML = '📈 Visualise in waveform simulator';
+        wbtn.onclick = () => {
+          document.getElementById('w-bits').value = detected.bits;
+          setScheme(detected.scheme);
+          if (!panelOpen) toggleWavePanel();
+          renderWave();
+        };
+        bubble.appendChild(wbtn);
+      }
+    }
+
+    wrap.appendChild(bubble);
+    msgs.appendChild(wrap);
+    scrollBottom();
+  }
+
+  function showTyping() {
+    const msgs = document.getElementById('messages');
+    const wrap = document.createElement('div');
+    wrap.className = 'msg bot'; wrap.id = 'typing';
+    const b = document.createElement('div');
+    b.className = 'bubble typing-bubble';
+    b.innerHTML = '<span></span><span></span><span></span>';
+    wrap.appendChild(b);
+    msgs.appendChild(wrap);
+    scrollBottom();
+  }
+
+  function removeTyping() {
+    const t = document.getElementById('typing');
+    if (t) t.remove();
+  }
+
+  async function callGroq(userText) {
+    history.push({ role: 'user', content: userText });
+    if (history.length > 12) history = [history[0], ...history.slice(-10)];
+
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${API_KEY}` },
+      body: JSON.stringify({ model: MODEL_NAME, messages: history, temperature: 0.7, max_tokens: 1024 })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message || `Groq API error ${res.status}`);
+    }
+    const data = await res.json();
+    const reply = data.choices?.[0]?.message?.content || 'No response received.';
+    history.push({ role: 'assistant', content: reply });
+    return reply;
+  }
+
+  async function sendMsg() {
+    const inp = document.getElementById('input');
+    const btn = document.getElementById('send');
+    const text = inp.value.trim();
+    if (!text || btn.disabled) return;
+
+    if (API_KEY === '-' || API_KEY.includes('YOUR_GROQ')) {
+      addMsg('bot', '⚠️ Please add your Groq API key (starts with gsk_) in the script section.', 'gen');
+      return;
+    }
+
+    inp.value = ''; inp.style.height = 'auto';
+    btn.disabled = true;
+    addMsg('user', text, null);
+    showTyping();
+
+    // Auto-fill waveform if user typed a bit sequence
+    const userBits = parseBits(text);
+    if (userBits.length >= 4) {
+      document.getElementById('w-bits').value = userBits.join(' ');
+      if (/duobinary/i.test(text)) setScheme('duobinary');
+      else if (/diff/i.test(text)) setScheme('diff-manchester');
+      else if (/nrz/i.test(text)) setScheme('nrz');
+      else setScheme('manchester');
+      if (!panelOpen) toggleWavePanel();
+      setTimeout(renderWave, 200);
+    }
+
+    try {
+      const reply = await callGroq(text);
+      removeTyping();
+      addMsg('bot', reply, detectTag(text + ' ' + reply));
+    } catch (err) {
+      removeTyping();
+      addMsg('bot', `⚠️ Error: ${err.message}`, 'gen');
+    }
+
+    btn.disabled = false;
+    inp.focus();
+  }
+
+  function ask(q) { document.getElementById('input').value = q; sendMsg(); }
+  function handleKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); } }
+  function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 110) + 'px'; }
+</script>
+</body>
+</html>
